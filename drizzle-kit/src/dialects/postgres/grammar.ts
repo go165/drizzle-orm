@@ -552,22 +552,8 @@ export const DateType: SqlType = {
 	toArrayTs: (type, value) => {
 		if (!value) return { default: '' };
 
-		let isDrizzleSql: boolean = false;
-		try {
-			const trimmed = trimChar(trimChar(value, ['(', ')']), "'");
-			const res = parseArray(trimmed);
-			const mapped = stringifyArray(res, 'ts', (v) => {
-				const trimmed = trimChar(v, "'");
-
-				if (!isDate(trimmed)) isDrizzleSql = true;
-				return wrapWith(v, "'");
-			});
-			return {
-				default: isDrizzleSql ? mapped : `sql\`${value}\``,
-			};
-		} catch {
-			return { default: `sql\`${escapeForSqlTemplate(value)}\`` };
-		}
+		// `defaultArrayFromDrizzle` does not quote an item, so an item with a space, such as `0044-03-15 BC`, stays SQL text.
+		return { default: arrayToTs(value, (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) ? wrapWith(v, "'") : null) };
 	},
 };
 
@@ -947,6 +933,8 @@ export const Vector: SqlType = {
 
 		if (!value) return { options, default: '' };
 
+		if (!isQuotedLiteral(value)) return { options, default: `sql\`${escapeForSqlTemplate(value)}\`` };
+
 		return { options, default: trimChar(value, "'") };
 	},
 	toArrayTs: (type, value) => {
@@ -991,6 +979,8 @@ export const SparseVec: SqlType = {
 		if (dimensions) options['dimensions'] = Number(dimensions);
 
 		if (!value) return { options, default: '' };
+
+		if (!isQuotedLiteral(value)) return { options, default: `sql\`${escapeForSqlTemplate(value)}\`` };
 
 		return { options, default: value };
 	},

@@ -48,6 +48,7 @@ import {
 import fs from 'fs';
 import { fromDatabase, fromDatabaseForDrizzle } from 'src/dialects/postgres/introspect';
 import { proceduresEnabled } from 'src/dialects/postgres/procedures/model';
+import { ddlToTypeScript } from 'src/dialects/postgres/typescript';
 import { prepareEntityFilter } from 'src/dialects/pull-utils';
 import {
 	fetchPartitions,
@@ -4833,6 +4834,39 @@ test('introspect defaults that are expressions with a string or a cast inside', 
 	const { pushSqlStatements, generateSqlStatements } = await diffIntrospect(db, {}, 'defaults-expressions');
 	expect(pushSqlStatements).toStrictEqual([]);
 	expect(generateSqlStatements).toStrictEqual([]);
+});
+
+test('introspect vector defaults that are expressions', async () => {
+	await db.query(`CREATE TABLE "t" (
+		"vector" vector(3) DEFAULT array_fill(0, ARRAY[3])::vector,
+		"vector_sum" vector(3) DEFAULT ('[1,2,3]'::vector + '[1,1,1]'::vector),
+		"halfvec" halfvec(3) DEFAULT array_fill(0, ARRAY[3])::halfvec,
+		"sparsevec" sparsevec(3) DEFAULT '[1,0,3]'::vector::sparsevec
+	);`);
+
+	const { pushSqlStatements, generateSqlStatements } = await diffIntrospect(db, {}, 'vector-defaults-expressions');
+	expect(pushSqlStatements).toStrictEqual([]);
+	expect(generateSqlStatements).toStrictEqual([]);
+});
+
+test('introspect defaults of date arrays', async () => {
+	await db.query(`CREATE TABLE "t" (
+		"empty" date[] DEFAULT '{}',
+		"dates" date[] DEFAULT '{2025-05-23,2024-01-01}',
+		"nested" date[][] DEFAULT '{{2025-05-23},{2024-01-01}}',
+		"infinite" date[] DEFAULT '{2025-05-23,infinity}',
+		"before_christ" date[] DEFAULT '{"0044-03-15 BC"}'
+	);`);
+
+	const { ddlAfterPull, pushSqlStatements, generateSqlStatements } = await diffIntrospect(db, {}, 'date-arrays');
+	expect.soft(pushSqlStatements).toStrictEqual([]);
+	expect.soft(generateSqlStatements).toStrictEqual([]);
+
+	const { file } = ddlToTypeScript(ddlAfterPull, [], 'camel');
+	expect.soft(file).toContain('empty: date().array().default([])');
+	expect.soft(file).toContain("dates: date().array().default(['2025-05-23','2024-01-01'])");
+	expect.soft(file).toContain("default([['2025-05-23'],['2024-01-01']])");
+	expect.soft(file).toContain("infinite: date().array().default(sql`'{2025-05-23,infinity}'`)");
 });
 
 test('introspect a domain whose name starts with the name of a built-in type', async () => {
