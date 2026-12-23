@@ -482,15 +482,16 @@ export class PgDialect {
 				if (is(singleOrderBy, PgColumn)) {
 					orderByValues.push(sql.identifier(singleOrderBy.name));
 				} else if (is(singleOrderBy, SQL)) {
-					for (let i = 0; i < singleOrderBy.queryChunks.length; i++) {
-						const chunk = singleOrderBy.queryChunks[i];
-
-						if (is(chunk, PgColumn)) {
-							singleOrderBy.queryChunks[i] = sql.identifier(chunk.name);
-						}
-					}
-
-					orderByValues.push(sql`${singleOrderBy}`);
+					orderByValues.push(
+						new SQL(
+							singleOrderBy.queryChunks.map((chunk) => {
+								if (is(chunk, PgColumn)) {
+									return sql.identifier(chunk.name);
+								}
+								return chunk;
+							}),
+						),
+					);
 				} else {
 					orderByValues.push(sql`${singleOrderBy}`);
 				}

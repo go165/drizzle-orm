@@ -477,15 +477,16 @@ export class GelDialect {
 				if (is(singleOrderBy, GelColumn)) {
 					orderByValues.push(sql.identifier(singleOrderBy.name));
 				} else if (is(singleOrderBy, SQL)) {
-					for (let i = 0; i < singleOrderBy.queryChunks.length; i++) {
-						const chunk = singleOrderBy.queryChunks[i];
-
-						if (is(chunk, GelColumn)) {
-							singleOrderBy.queryChunks[i] = sql.identifier(chunk.name);
-						}
-					}
-
-					orderByValues.push(sql`${singleOrderBy}`);
+					orderByValues.push(
+						new SQL(
+							singleOrderBy.queryChunks.map((chunk) => {
+								if (is(chunk, GelColumn)) {
+									return sql.identifier(chunk.name);
+								}
+								return chunk;
+							}),
+						),
+					);
 				} else {
 					orderByValues.push(sql`${singleOrderBy}`);
 				}

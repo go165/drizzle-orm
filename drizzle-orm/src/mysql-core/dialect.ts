@@ -528,17 +528,16 @@ export class MySqlDialect {
 						sql.identifier(this.casing.getColumnCasing(orderByUnit)),
 					);
 				} else if (is(orderByUnit, SQL)) {
-					for (let i = 0; i < orderByUnit.queryChunks.length; i++) {
-						const chunk = orderByUnit.queryChunks[i];
-
-						if (is(chunk, MySqlColumn)) {
-							orderByUnit.queryChunks[i] = sql.identifier(
-								this.casing.getColumnCasing(chunk),
-							);
-						}
-					}
-
-					orderByValues.push(sql`${orderByUnit}`);
+					orderByValues.push(
+						new SQL(
+							orderByUnit.queryChunks.map((chunk) => {
+								if (is(chunk, MySqlColumn)) {
+									return sql.identifier(this.casing.getColumnCasing(chunk));
+								}
+								return chunk;
+							}),
+						),
+					);
 				} else {
 					orderByValues.push(sql`${orderByUnit}`);
 				}
